@@ -41,11 +41,9 @@ import com.homing.messenger.ui.onboarding.PhoneEntryScreen
 import com.homing.messenger.ui.settings.SettingsSheet
 import com.homing.messenger.ui.splash.LaunchSplash
 import com.homing.messenger.ui.splash.SPLASH_EXIT_MS
-import com.homing.messenger.ui.splash.SPLASH_HOLD_MS
 import com.homing.messenger.ui.theme.PureWhite
 import com.homing.messenger.util.defaultSmsRequestIntent
 import com.homing.messenger.util.isDefaultSmsApp
-import kotlinx.coroutines.delay
 
 private const val TRANSITION_MS = 180
 
@@ -62,13 +60,6 @@ fun HomingApp(viewModel: HomingViewModel) {
 
     // The launch splash plays once per app start and is skipped after configuration changes.
     var splashVisible by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        if (splashVisible) {
-            delay(SPLASH_HOLD_MS)
-            splashVisible = false
-        }
-    }
-
     // Refresh the SMS role status whenever the user comes back to Homing.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
@@ -148,6 +139,7 @@ fun HomingApp(viewModel: HomingViewModel) {
         ) {
             LaunchSplash(
                 modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = {}) },
+                onFinished = { splashVisible = false },
             )
         }
     }
