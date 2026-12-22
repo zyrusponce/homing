@@ -101,6 +101,23 @@ Typography (`HomingTypography`, system Roboto):
 2. **OTP** — six 48×56dp code boxes driven by one hidden numeric field, 30-second resend timer, `Verify code` enabled at 6 digits. Any 6 digits pass in this preview.
 3. **Default SMS role** — states the SMS role purpose, live role status card, `Set as default SMS app` through `RoleManager.ROLE_SMS` (API 29+) or the SMS default intent (API 26–28), `Not now` secondary action, and a device fallback when the role is unavailable.
 
+### Launch splash (`ui/splash/LaunchSplash.kt`)
+
+```text
++------------------------------------------+
+|                                          |
+|              (soft mint pulse)           |
+|                 [ emblem ]               |  168dp wide, scale 0.82 → 1, alpha 0 → 1 (480ms)
+|                                          |
+|                 homing                   |  wordmark 112dp wide, alpha 0 → 1, rises 12dp (+240ms)
+|        Every message finds its way.      |  tagline, +440ms
++------------------------------------------+
+```
+
+- Shown once when the app opens for at least 1500ms, then fades out over 260ms into onboarding or the inbox.
+- Uses only alpha, scale, and a small offset on two PNG layers cut from the logo; it skips after rotation, and Compose snaps it to the end state when system animations are off.
+- Onboarding keeps the full logo lockup at the top of all three steps (`BrandHeader` in `OnboardingScreens.kt`).
+
 ### Settings Sheet (`ui/settings/SettingsSheet.kt`)
 
 - `ModalBottomSheet`, white, 24dp top corners, `CharcoalInk @ 32%` scrim, 36×4dp drag handle.
