@@ -7,7 +7,8 @@
 // Required secrets:
 //   FCM_SERVICE_ACCOUNT  full JSON of a Firebase service account key
 //   PUSH_WEBHOOK_SECRET  secret shared with the database webhook header
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+// SUPABASE_URL and the admin key (SUPABASE_SECRET_KEYS, or the legacy
+// SUPABASE_SERVICE_ROLE_KEY) are provided by Supabase. Do not set them by hand.
 
 type MessageRecord = {
   id: string;
@@ -32,9 +33,28 @@ type ServiceAccount = {
 };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
-const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const FCM_SERVICE_ACCOUNT = Deno.env.get("FCM_SERVICE_ACCOUNT") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("PUSH_WEBHOOK_SECRET") ?? "";
+
+// The admin key bypasses Row Level Security. Supabase injects it into every
+// Edge Function as SUPABASE_SECRET_KEYS (a JSON map of named secret keys).
+// Older projects also have SUPABASE_SERVICE_ROLE_KEY. Both are sent on the
+// apikey header only, because the new secret keys are not JWTs.
+function resolveAdminKey(): string {
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw) as Record<string, string>;
+      const key = keys.default ?? Object.values(keys)[0];
+      if (key) return key;
+    } catch {
+      // Fall back to the legacy variable below.
+    }
+  }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+}
+
+const SERVICE_ROLE_KEY = resolveAdminKey();
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
@@ -142,7 +162,6 @@ async function fetchRecipientToken(phoneHash: string): Promise<string | null> {
   const response = await fetch(url, {
     headers: {
       apikey: SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
     },
   });
   if (!response.ok) {
@@ -158,7 +177,6 @@ async function clearStaleToken(phoneHash: string): Promise<void> {
     method: "PATCH",
     headers: {
       apikey: SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
       "Content-Type": "application/json",
       Prefer: "return=minimal",
     },

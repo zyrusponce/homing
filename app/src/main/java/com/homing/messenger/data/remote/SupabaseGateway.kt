@@ -18,9 +18,9 @@ import java.util.concurrent.TimeUnit
 data class ContactPresence(val registered: Boolean, val online: Boolean)
 
 /**
- * Small Supabase REST client for Homing. Uses only the anon key plus the
- * signed-in user's access token; every query is filtered by Row Level Security
- * on the server.
+ * Small Supabase REST client for Homing. Uses only the publishable (anon) key
+ * plus the signed-in user's access token; every query is filtered by Row Level
+ * Security on the server.
  *
  * The preview build has no phone OTP screen wired to GoTrue yet, so the first
  * call signs in anonymously (enable Anonymous Sign-Ins in Supabase Auth).
@@ -86,10 +86,11 @@ class SupabaseGateway(
     }
 
     private suspend fun anonymousSignIn(): Session? {
+        // The publishable key goes on apikey only. It is not a JWT, so sending
+        // it as a Bearer token makes GoTrue reject the request with "Invalid JWT".
         val request = Request.Builder()
             .url("$baseUrl/auth/v1/signup")
             .header("apikey", anonKey)
-            .header("Authorization", "Bearer $anonKey")
             .post(JSONObject().toString().toRequestBody(JSON_MEDIA))
             .build()
         val (code, text) = execute(request)
@@ -127,33 +128,53 @@ class SupabaseGateway(
 
     // --- REST calls ----------------------------------------------------------
 
-    /** Creates or refreshes the signed-in user's row. Returns false on any failure. */
+    /**
+     * Creates the signed-in user's row, or refreshes it when it exists.
+     * Returns false on any failure.
+     */
     suspend fun registerUser(phoneHash: String, fcmToken: String? = null): Boolean {
         val session = ensureSession() ?: return false
+        val now = Instant.now().toString()
         val payload = JSONObject()
             .put("id", session.userId)
             .put("phone_hash", phoneHash)
-            .put("last_seen", Instant.now().toString())
+            .put("last_seen", now)
         if (fcmToken != null) payload.put("fcm_token", fcmToken)
-        val (code, _) = rest(
+        // Insert only. An existing row is left alone because the column grant
+        // does not allow the client to update phone_hash.
+        val (insertCode, _) = rest(
             method = "POST",
             path = "users?on_conflict=id",
             body = payload,
-            prefer = "resolution=merge-duplicates,return=minimal",
+            prefer = "resolution=ignore-duplicates,return=minimal",
         )
-        return code in 200..299
+        if (insertCode !in 200..299) return false
+
+        // Update only the grantable columns on every start.
+        val update = JSONObject().put("last_seen", now)
+        if (fcmToken != null) update.put("fcm_token", fcmToken)
+        val (updateCode, _) = rest(
+            method = "PATCH",
+            path = "users?id=eq.${session.userId}",
+            body = update,
+            prefer = "return=minimal",
+        )
+        return updateCode in 200..299
     }
 
-    /** True when the number is on Homing and its device was seen in the last two minutes. */
-    suspend fun contactPresence(phoneHash: String): ContactPresence {
+    /**
+     * True when the number is on Homing and its device was seen in the last two
+     * minutes. Returns null when the lookup fails, so callers can tell a failed
+     * check from a number that is not registered.
+     */
+    suspend fun contactPresence(phoneHash: String): ContactPresence? {
         val (code, text) = rest(
             method = "POST",
             path = "rpc/contact_presence",
             body = JSONObject().put("target_phone_hash", phoneHash),
         )
-        if (code !in 200..299) return ContactPresence(registered = false, online = false)
-        val row = runCatching { JSONArray(text).optJSONObject(0) }.getOrNull()
-            ?: return ContactPresence(registered = false, online = false)
+        if (code !in 200..299) return null
+        val row = runCatching { JSONArray(text).optJSONObject(0) }.getOrNull() ?: return null
         return ContactPresence(
             registered = row.optBoolean("registered", false),
             online = row.optBoolean("online", false),
