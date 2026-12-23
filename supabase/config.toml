@@ -1,0 +1,3 @@
+# Webhooks call this function with a shared secret header, not a user JWT.
+[functions.push-notification]
+verify_jwt = false

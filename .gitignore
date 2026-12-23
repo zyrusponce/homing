@@ -11,3 +11,7 @@ build/
 *.aab
 *.keystore
 .cloud-attachments/
+# Firebase config and local backend secrets stay off the repo.
+app/google-services.json
+supabase/.temp/
+.env
