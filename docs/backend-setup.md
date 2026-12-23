@@ -56,7 +56,10 @@ supabase secrets set \
   PUSH_WEBHOOK_SECRET="choose-a-long-random-string"
 ```
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected by Supabase.
+`SUPABASE_URL` and the admin key are injected by Supabase. The function reads
+`SUPABASE_SECRET_KEYS` first and falls back to the legacy
+`SUPABASE_SERVICE_ROLE_KEY`. Do not set the secret key by hand and never put it
+in the Android app or `local.properties`.
 
 `supabase/config.toml` sets `verify_jwt = false` for this function because the
 webhook uses the shared secret header, not a user JWT.
@@ -144,35 +147,40 @@ Supporting client files:
 
    ```properties
    SUPABASE_URL=https://<your-ref>.supabase.co
-   SUPABASE_ANON_KEY=<anon key from Project settings > API>
+   SUPABASE_ANON_KEY=<publishable key sb_publishable_... from Settings > API Keys>
    ```
+
+   The publishable key replaces the legacy anon key. Copy it from the Connect
+   dialog or from **Settings > API Keys**. Never put the secret key
+   (`sb_secret_...`) or the service role key in the app.
 
    They become `BuildConfig.SUPABASE_URL` and `BuildConfig.SUPABASE_ANON_KEY`.
    When blank, the app stays in preview mode and `HomingSync.create()` returns
    `null`.
 9. **Build.** `./gradlew assembleDebug` (GitHub Actions runs the same command).
-10. **Wire the client.** The preview `HomingViewModel` still uses its local
-    demo state. To switch a screen to the live layer:
+10. **How the app runs now.** `HomingViewModel` uses `HomingSync` when
+    `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set, and keeps the demo preview
+    when they are blank.
 
-    ```kotlin
-    val sync = HomingSync.create(context) ?: return // preview build
-    // After onboarding (E.164 number):
-    sync.start("+639175550142")
-    // On send:
-    val entity = sync.send(
-        threadId = conversation.id,
-        mode = conversation.mode,
-        rawPhone = conversation.phoneNumber,
-        content = text,
-        internetAvailable = internetAvailable,
-        fallbackToSms = fallbackToSms,
-    )
-    // When the network returns or the app resumes:
-    sync.flushQueue(internetAvailable = true, fallbackToSms = true)
-    // Thread list:
-    val messages = sync.messages // Flow<List<MessageEntity>>
-    ```
+    - After onboarding, the PH mobile number becomes the account. Its E.164
+      form stays in local prefs; only its SHA-256 hash goes to Supabase.
+    - The inbox and threads come from Room (`sync.messages`). Realtime inserts
+      incoming messages and status updates; `sync.refresh()` pulls anything
+      missed when the app resumes.
+    - Tap the new chat icon in the inbox (or "New chat" in the empty inbox),
+      then enter a PH mobile number. The contact name and number stay on the
+      phone in `ContactStore`.
+    - Smart Auto sends over Homing when the recipient is registered and online,
+      otherwise SMS when the fallback is on, otherwise the offline queue.
+      Data Only never SMS. SMS Only always tries the SIM.
 
-    `sync.start()` also registers the FCM token and opens Realtime. Call
-    `sync.close()` on sign-out. Ask for `SEND_SMS` and `POST_NOTIFICATIONS`
-    runtime permissions before SMS fallback and notifications can work.
+    To test online chat between two phones: install the debug build on both,
+    finish onboarding with each phone's own number, add the other number with
+    **New chat**, keep both apps open or resume them, and send in Data Only mode
+    to force the online path. Data Only also works when the recipient is
+    offline: the message waits in Supabase and is pulled when they open the app.
+
+    If the app shows "Can't reach Homing yet", check that **Anonymous
+    Sign-Ins** is on and that `schema.sql` ran. Runtime permissions
+    (`SEND_SMS`, `POST_NOTIFICATIONS`) are requested when the inbox first opens.
+    `HomingSync.close()` is available for a future sign-out action.

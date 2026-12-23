@@ -51,14 +51,17 @@ class MessageRouter(
         internetAvailable: Boolean,
         fallbackToSms: Boolean,
         subscriptionId: Int? = null,
+        recipientPhoneHash: String? = null,
     ): MessageEntity {
         val now = clock()
-        val phoneHash = PhoneHash.of(rawPhone)
+        // A thread keyed by the peer's phone hash can reply even without the
+        // raw number (for example a message from a new Homing sender).
+        val phoneHash = recipientPhoneHash ?: PhoneHash.of(rawPhone)
         val pending = MessageEntity(
             id = UUID.randomUUID().toString(),
             threadId = threadId,
             recipientPhoneHash = phoneHash,
-            address = rawPhone.trim(),
+            address = rawPhone.trim().ifBlank { null },
             body = content,
             fromMe = true,
             route = ChatRoute.QUEUED,
@@ -96,7 +99,7 @@ class MessageRouter(
             for (message in dao.queued()) {
                 val phoneHash = message.recipientPhoneHash
                 val presence = if (message.mode != ChatMode.SMS_ONLY && phoneHash != null && gateway.isConfigured) {
-                    gateway.contactPresence(phoneHash)
+                    gateway.contactPresence(phoneHash) ?: ContactPresence(registered = false, online = false)
                 } else {
                     ContactPresence(registered = false, online = false)
                 }
@@ -176,7 +179,7 @@ class MessageRouter(
 
         if (internetAvailable && gateway.isConfigured && phoneHash != null) {
             val presence = gateway.contactPresence(phoneHash)
-            if (presence.registered && (presence.online || queueInSupabase) &&
+            if (presence != null && presence.registered && (presence.online || queueInSupabase) &&
                 gateway.insertMessage(message.id, phoneHash, message.body, message.createdAt)
             ) {
                 val route = if (presence.online) ChatRoute.HOMING_ONLINE else ChatRoute.QUEUED

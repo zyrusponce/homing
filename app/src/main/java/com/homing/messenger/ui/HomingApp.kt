@@ -1,5 +1,8 @@
 package com.homing.messenger.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -35,6 +39,7 @@ import com.homing.messenger.HomingViewModel
 import com.homing.messenger.model.OnboardingStage
 import com.homing.messenger.ui.chat.ChatThreadScreen
 import com.homing.messenger.ui.inbox.InboxScreen
+import com.homing.messenger.ui.inbox.NewChatSheet
 import com.homing.messenger.ui.onboarding.DefaultSmsRoleScreen
 import com.homing.messenger.ui.onboarding.OtpScreen
 import com.homing.messenger.ui.onboarding.PhoneEntryScreen
@@ -58,6 +63,30 @@ fun HomingApp(viewModel: HomingViewModel) {
     }
     val requestDefaultSms: () -> Unit = { roleIntent?.let(roleLauncher::launch) }
 
+    // Ask for SMS fallback and notification permission once the live app opens.
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { }
+    var askedRuntimePermissions by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.stage, state.liveMode) {
+        if (state.stage != null || !state.liveMode || askedRuntimePermissions) return@LaunchedEffect
+        askedRuntimePermissions = true
+        val missing = buildList {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.SEND_SMS)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+    }
+
     // The launch splash plays once per app start and is skipped after configuration changes.
     var splashVisible by rememberSaveable { mutableStateOf(true) }
     // Refresh the SMS role status whenever the user comes back to Homing.
@@ -66,6 +95,7 @@ fun HomingApp(viewModel: HomingViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.setDefaultSmsGranted(isDefaultSmsApp(context))
+                viewModel.onAppResume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -125,11 +155,19 @@ fun HomingApp(viewModel: HomingViewModel) {
                 fallbackToSms = state.fallbackToSms,
                 defaultSmsGranted = state.defaultSmsGranted,
                 roleAvailable = roleIntent != null,
+                liveMode = state.liveMode,
                 onSelectSim = viewModel::setActiveSim,
                 onInternetChange = viewModel::setInternetAvailable,
                 onFallbackChange = viewModel::setFallbackToSms,
                 onRequestDefaultSms = requestDefaultSms,
                 onDismiss = viewModel::closeSettings,
+            )
+        }
+
+        if (state.showNewChat) {
+            NewChatSheet(
+                onStart = viewModel::startChat,
+                onDismiss = viewModel::closeNewChat,
             )
         }
 
@@ -174,6 +212,7 @@ private fun MainContent(
                 snackbarHostState = snackbarHostState,
                 onOpenConversation = viewModel::openChat,
                 onOpenSettings = viewModel::openSettings,
+                onNewChat = if (state.liveMode) viewModel::openNewChat else null,
             )
         } else {
             ChatThreadScreen(

@@ -31,7 +31,7 @@ enum class SimSlot(val label: String, val carrier: String) {
 }
 
 data class Message(
-    val id: Long,
+    val id: String,
     val text: String,
     val fromMe: Boolean,
     val route: ChatRoute,

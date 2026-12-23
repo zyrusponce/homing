@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DoneAll
@@ -67,6 +69,7 @@ import com.homing.messenger.model.Filter
 import com.homing.messenger.model.SimSlot
 import com.homing.messenger.ui.components.ConversationListItem
 import com.homing.messenger.ui.components.HomingSnackbarHost
+import com.homing.messenger.ui.components.PrimaryButton
 import com.homing.messenger.ui.theme.CharcoalInk
 import com.homing.messenger.ui.theme.EmeraldGreen
 import com.homing.messenger.ui.theme.HairlineDivider
@@ -86,6 +89,7 @@ fun InboxScreen(
     snackbarHostState: SnackbarHostState,
     onOpenConversation: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onNewChat: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -127,6 +131,7 @@ fun InboxScreen(
                 internetAvailable = internetAvailable,
                 activeSim = activeSim,
                 onOpenSettings = onOpenSettings,
+                onNewChat = onNewChat,
             )
             SearchField(
                 query = query,
@@ -153,6 +158,7 @@ fun InboxScreen(
                 EmptyInbox(
                     filter = filter,
                     query = query,
+                    onNewChat = onNewChat,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -184,6 +190,7 @@ private fun InboxHeader(
     internetAvailable: Boolean,
     activeSim: SimSlot,
     onOpenSettings: () -> Unit,
+    onNewChat: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier
@@ -219,6 +226,15 @@ private fun InboxHeader(
                     color = SecondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onNewChat != null) {
+            IconButton(onClick = onNewChat, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.AddComment,
+                    contentDescription = "New chat",
+                    tint = CharcoalInk,
                 )
             }
         }
@@ -325,6 +341,7 @@ private fun FilterPill(
 private fun EmptyInbox(
     filter: Filter,
     query: String,
+    onNewChat: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val icon: ImageVector
@@ -382,6 +399,14 @@ private fun EmptyInbox(
             color = SecondaryText,
             textAlign = TextAlign.Center,
         )
+        if (onNewChat != null && filter == Filter.ALL && query.isBlank()) {
+            Spacer(Modifier.height(20.dp))
+            PrimaryButton(
+                text = "New chat",
+                onClick = onNewChat,
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
+        }
     }
 }
 

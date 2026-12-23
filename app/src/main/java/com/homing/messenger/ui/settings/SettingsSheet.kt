@@ -65,6 +65,7 @@ fun SettingsSheet(
     fallbackToSms: Boolean,
     defaultSmsGranted: Boolean,
     roleAvailable: Boolean,
+    liveMode: Boolean = false,
     onSelectSim: (SimSlot) -> Unit,
     onInternetChange: (Boolean) -> Unit,
     onFallbackChange: (Boolean) -> Unit,
@@ -154,14 +155,18 @@ fun SettingsSheet(
             )
             ToggleRow(
                 title = "Internet connection",
-                description = "Turn this off to preview how Homing queues messages when this phone is offline.",
+                description = "Turn this off to simulate being offline and see how Homing queues messages.",
                 checked = internetAvailable,
                 onCheckedChange = onInternetChange,
             )
 
             Spacer(Modifier.height(20.dp))
             Text(
-                text = "Homing 0.1.0 · com.homing.messenger\nFront-end preview: messages stay on this screen and no SMS is sent.",
+                text = if (liveMode) {
+                    "Homing 0.1.0 · com.homing.messenger\nOnline messages go through Homing. SMS fallback uses your SIM."
+                } else {
+                    "Homing 0.1.0 · com.homing.messenger\nFront-end preview: messages stay on this screen and no SMS is sent."
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = SecondaryText,
                 textAlign = TextAlign.Center,

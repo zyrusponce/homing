@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -105,7 +106,7 @@ fun ChatThreadScreen(
     onBack: () -> Unit,
     onModeChange: (ChatMode) -> Unit,
     onSend: (String) -> Unit,
-    onSendQueuedAsSms: (Long) -> Unit,
+    onSendQueuedAsSms: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by rememberSaveable(conversation.id) { mutableStateOf("") }
@@ -122,7 +123,7 @@ fun ChatThreadScreen(
     val anchorIndex = rows.size + if (typing) 1 else 0
 
     LaunchedEffect(conversation.id, rows.size, typing) {
-        listState.animateScrollToItem(anchorIndex)
+        if (rows.isNotEmpty()) listState.animateScrollToItem(anchorIndex)
     }
 
     Scaffold(
@@ -160,7 +161,28 @@ fun ChatThreadScreen(
                 .padding(innerPadding),
         ) {
             val bubbleMaxWidth = maxWidth * 0.78f
-            LazyColumn(
+            if (rows.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "No messages yet",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = CharcoalInk,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Send a message to ${conversation.name}. It goes over Homing when they are online, or by SMS when you pick SMS.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SecondaryText,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp),
@@ -286,7 +308,7 @@ private fun routeHint(
     ChatRoute.QUEUED -> when (conversation.mode) {
         ChatMode.DATA_ONLY ->
             if (!internetAvailable) "Data Only · queued until you're back online"
-            else "Data Only · queued until ${conversation.name} is online"
+            else "Data Only · queued until ${conversation.name} can receive it"
         else -> "SMS fallback is off · queued until delivery"
     }
 }

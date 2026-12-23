@@ -63,12 +63,26 @@ class HomingSync(
         runCatching { gateway.touchLastSeen() }
 
         myUserId = activeSession.userId
-        pushPrefs.edit().putString(KEY_E164_PHONE, e164Phone).apply()
+        savePhone(appContext, e164Phone)
 
         runCatching { pullHistory(activeSession) }
         openRealtime(phoneHash, activeSession)
         return true
     }
+
+    /**
+     * Refreshes presence and pulls messages that arrived while Realtime was
+     * down (for example while the app was in the background). Call on resume.
+     */
+    suspend fun refresh() {
+        if (!gateway.isConfigured) return
+        val activeSession = gateway.ensureSession() ?: return
+        runCatching { gateway.touchLastSeen() }
+        runCatching { pullHistory(activeSession) }
+    }
+
+    /** Marks this device as recently active so peers see it as online. */
+    suspend fun touchLastSeen(): Boolean = gateway.touchLastSeen()
 
     /** Closes the Realtime channel. Call when the user signs out or the process ends. */
     fun close() {
@@ -84,6 +98,7 @@ class HomingSync(
         internetAvailable: Boolean,
         fallbackToSms: Boolean,
         subscriptionId: Int? = null,
+        recipientPhoneHash: String? = null,
     ): MessageEntity = router.send(
         threadId = threadId,
         mode = mode,
@@ -92,6 +107,7 @@ class HomingSync(
         internetAvailable = internetAvailable,
         fallbackToSms = fallbackToSms,
         subscriptionId = subscriptionId,
+        recipientPhoneHash = recipientPhoneHash,
     )
 
     suspend fun flushQueue(
@@ -130,6 +146,13 @@ class HomingSync(
             row.toEntity(threadId = peerHash, fromMe = fromMe)
         }
         dao.upsertAll(entities)
+
+        // Tell senders that their messages reached this device.
+        for (row in rows) {
+            if (row.senderId != activeSession.userId && row.status == "sent") {
+                runCatching { gateway.updateMessageStatus(row.id, "delivered") }
+            }
+        }
     }
 
     private suspend fun handleEvent(event: RealtimeEvent) {
@@ -190,6 +213,7 @@ class HomingSync(
     companion object {
         private const val KEY_FCM_TOKEN = "fcm_token"
         private const val KEY_E164_PHONE = "e164_phone"
+        private const val PUSH_PREFS = "homing_push"
 
         /** Returns a sync layer when Supabase settings exist in BuildConfig, else null. */
         fun create(context: Context): HomingSync? {
@@ -198,5 +222,16 @@ class HomingSync(
             if (url.isBlank() || key.isBlank()) return null
             return HomingSync(context, SupabaseGateway(context, url, key))
         }
+
+        /** The number this phone finished onboarding with, or null before onboarding. */
+        fun savedPhone(context: Context): String? = pushPrefs(context).getString(KEY_E164_PHONE, null)
+
+        /** Remembers the number so FCM token refreshes and app restarts can find it. */
+        fun savePhone(context: Context, e164Phone: String) {
+            pushPrefs(context).edit().putString(KEY_E164_PHONE, e164Phone).apply()
+        }
+
+        private fun pushPrefs(context: Context) =
+            context.applicationContext.getSharedPreferences(PUSH_PREFS, Context.MODE_PRIVATE)
     }
 }
