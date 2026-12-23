@@ -72,7 +72,6 @@ Typography (`HomingTypography`, system Roboto):
 +------------------------------------------+  status bar inset
 | ←  (JD) Juan Dela Cruz                   |  60dp row, 40dp avatar, 48dp back target
 |         ● Online on Homing               |  labelSmall + presence dot
-| [ • Smart Auto | Data Only | SMS Only ]  |  48dp capsule track, 4dp inset, 16dp sides
 |------------------------------------------|  1dp hairline
 |                 [ Today ]                |  centered day chip, 12dp top / 10dp bottom
 |  [ Incoming • Online ]                   |  CharcoalInk 6%, 16dp radius, 4dp tail
@@ -85,13 +84,13 @@ Typography (`HomingTypography`, system Roboto):
 |              ( Send as SMS )             |  48dp outlined capsule chip
 |------------------------------------------|
 | ● Homing Online · free over Wi-Fi…       |  route hint, labelSmall
-| [ Homing message…            ]  ( ➤ )    |  48dp min capsule input, 48dp send button
+| [ Smart Auto ▾ | Homing message… ] (➤)   |  48dp min capsule input, mode dropdown, send
 +------------------------------------------+  navigation bar + IME insets
 ```
 
 - Bubbles: 78% max width of the screen, 16dp radius with a 4dp tail on the sender's last bubble in a group.
 - Grouping: 12dp before a sender switch or day chip, 4dp between bubbles from the same sender.
-- `ChatModeToggle` sits in the top bar under the contact row: sliding white indicator, 180ms tween; indicator border is BrightMint (Smart Auto), EmeraldGreen (Data Only), CharcoalInk (SMS Only).
+- The chat mode (Smart Auto / Data Only / SMS Only) is a dropdown inside the composer text field, left of the draft text. Each option shows a one-line description; the selected option has a check mark. Changing the mode updates the route hint and send button.
 - `MessageComposer` send button: EmeraldGreen + send icon (Homing Online), CharcoalInk + send icon + tiny `SMS` badge (SMS), EmeraldGreen 12% + clock (queued), CharcoalInk 8% + 38% icon (empty input).
 - The route hint line states why a message will go by Homing, SMS, or queue.
 
@@ -132,8 +131,7 @@ Typography (`HomingTypography`, system Roboto):
 | `ConversationListItem()` | `ui/components/ConversationListItem.kt` | `(conversation, onClick, modifier, now)` |
 | `MessageBubble()` | `ui/components/MessageBubble.kt` | `(message, isLastInGroup, maxBubbleWidth, onSendAsSms, modifier)` |
 | `DaySeparator()` / `TypingIndicatorBubble()` | `ui/components/MessageBubble.kt` | `(label)` / `(modifier)` |
-| `ChatModeToggle()` | `ui/components/ChatModeToggle.kt` | `(selected, onSelect, modifier)` |
-| `MessageComposer()` | `ui/components/MessageComposer.kt` | `(value, onValueChange, route, routeHint, onSend, modifier)` |
+| `MessageComposer()` | `ui/components/MessageComposer.kt` | `(value, onValueChange, route, routeHint, mode, onModeChange, onSend, modifier)` |
 | `InitialsAvatar()` | `ui/components/Avatars.kt` | `(initials, size, modifier, online)` |
 | `PrimaryButton()`, `SecondaryButton()`, `HomingSnackbarHost()` | `ui/components/HomingControls.kt` | shared brand controls |
 | `buildChatRows()` | `ui/chat/ChatThreadScreen.kt` | groups messages into day and bubble rows |
@@ -150,7 +148,7 @@ Routing is a pure function, `resolveRoute(mode, contactOnline, internetAvailable
 
 ## 4. Full Preview Screen
 
-`ChatThreadScreen()` in `ui/chat/ChatThreadScreen.kt` assembles the top bar, `ChatModeToggle`, `LazyColumn` of `MessageBubble` / `DaySeparator` / `TypingIndicatorBubble`, and `MessageComposer`, using the Filipino sample thread from `data/SampleData.kt` (Juan Dela Cruz):
+`ChatThreadScreen()` in `ui/chat/ChatThreadScreen.kt` assembles the top bar, `LazyColumn` of `MessageBubble` / `DaySeparator` / `TypingIndicatorBubble`, and `MessageComposer`, using the Filipino sample thread from `data/SampleData.kt` (Juan Dela Cruz):
 
 - Incoming Homing Online — "Kumusta? Nasa school ka na ba?"
 - Outgoing Homing Online — "Oo, dito na ako sa room. Ikaw?"

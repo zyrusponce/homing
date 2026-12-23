@@ -56,7 +56,6 @@ import com.homing.messenger.model.Message
 import com.homing.messenger.model.Presence
 import com.homing.messenger.model.SimSlot
 import com.homing.messenger.model.resolveRoute
-import com.homing.messenger.ui.components.ChatModeToggle
 import com.homing.messenger.ui.components.DaySeparator
 import com.homing.messenger.ui.components.HomingSnackbarHost
 import com.homing.messenger.ui.components.InitialsAvatar
@@ -94,7 +93,7 @@ fun buildChatRows(messages: List<Message>, today: LocalDate = LocalDate.now()): 
     return rows
 }
 
-/** Chat Thread View: top bar with mode toggle, grouped bubbles, and the route-aware composer. */
+/** Chat Thread View: top bar, grouped bubbles, and the route-aware composer with a mode dropdown. */
 @Composable
 fun ChatThreadScreen(
     conversation: Conversation,
@@ -134,7 +133,6 @@ fun ChatThreadScreen(
             ChatTopBar(
                 conversation = conversation,
                 onBack = onBack,
-                onModeChange = onModeChange,
             )
         },
         bottomBar = {
@@ -143,6 +141,8 @@ fun ChatThreadScreen(
                 onValueChange = { draft = it },
                 route = route,
                 routeHint = routeHint,
+                mode = conversation.mode,
+                onModeChange = onModeChange,
                 onSend = {
                     if (draft.isNotBlank()) {
                         onSend(draft)
@@ -205,7 +205,6 @@ fun ChatThreadScreen(
 private fun ChatTopBar(
     conversation: Conversation,
     onBack: () -> Unit,
-    onModeChange: (ChatMode) -> Unit,
 ) {
     Surface(color = PureWhite) {
         Column(
@@ -261,11 +260,6 @@ private fun ChatTopBar(
                     }
                 }
             }
-            ChatModeToggle(
-                selected = conversation.mode,
-                onSelect = onModeChange,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-            )
             HorizontalDivider(thickness = 1.dp, color = HairlineDivider)
         }
     }
